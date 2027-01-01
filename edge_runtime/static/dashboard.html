@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge Agent Runtime — Console</title>
+<style>
+/* ══════════════════════════════════════════════════════════════
+   "Petrol & paper."
+
+   The app has two natures and the design holds both: a live
+   instrument (what the device is doing now) and a register (what it
+   did, kept so it can be checked). Serif headings carry the register
+   voice; everything measured is set in sans, because figures are what
+   you glance at under pressure.
+
+   Structure comes from hairlines and space, not from boxes. Monospace
+   appears only where it means something — hashes, model identifiers,
+   columns of figures that must align.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  color-scheme: light;
+  --paper:     #f4f3f0;
+  --field:     #fbfaf8;
+  --sunk:      #eceae5;
+  --ink:       #191c1c;
+  --ink-2:     #4d5554;
+  --ink-3:     #8a908e;
+  --rule:      #dcdad4;
+  --hair:      #e6e4de;
+  --accent:    #0f5c5c;
+  --accent-2:  #14807d;
+  --on-accent: #ffffff;
+  --good:      #2f7d32;
+  --warn:      #b06a00;
+  --crit:      #b3372c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper:     #0f1212;
+    --field:     #171b1b;
+    --sunk:      #1f2424;
+    --ink:       #eef1f0;
+    --ink-2:     #a8b2b0;
+    --ink-3:     #6f7a78;
+    --rule:      #272d2d;
+    --hair:      #1f2525;
+    --accent:    #4fb3ad;
+    --accent-2:  #6ccbc4;
+    --on-accent: #06201f;
+    --good:      #55b45c;
+    --warn:      #d79a2b;
+    --crit:      #e0685c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper:     #0f1212;
+  --field:     #171b1b;
+  --sunk:      #1f2424;
+  --ink:       #eef1f0;
+  --ink-2:     #a8b2b0;
+  --ink-3:     #6f7a78;
+  --rule:      #272d2d;
+  --hair:      #1f2525;
+  --accent:    #4fb3ad;
+  --accent-2:  #6ccbc4;
+  --on-accent: #06201f;
+  --good:      #55b45c;
+  --warn:      #d79a2b;
+  --crit:      #e0685c;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15.5px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── type roles ─────────────────────────────────────────── */
+h1, h2, h3 {
+  margin: 0;
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  letter-spacing: -.012em;
+  text-wrap: balance;
+}
+h1 { font-size: 25px; line-height: 1.15; }
+h2 { font-size: 22px; line-height: 1.2; }
+h3 { font-size: 16.5px; line-height: 1.3; }
+p  { margin: 0; max-width: 72ch; }
+
+.note { color: var(--ink-2); font-size: 14.5px; }
+.quiet { color: var(--ink-3); font-size: 13px; }
+.ident {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .92em;
+}
+.figs { font-variant-numeric: tabular-nums; }
+
+/* ── page frame ─────────────────────────────────────────── */
+.shell { max-width: 1120px; margin: 0 auto; padding: 0 26px 96px; }
+
+header.masthead {
+  border-bottom: 1px solid var(--rule);
+  background: var(--field);
+  position: sticky; top: 0; z-index: 30;
+}
+.masthead-inner {
+  max-width: 1120px; margin: 0 auto; padding: 13px 26px;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+}
+.masthead h1 { font-size: 19px; }
+.masthead .where { color: var(--ink-3); font-size: 13px; }
+.masthead .right { margin-left: auto; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+
+/* State reads as a word first; the dot is reinforcement, never the
+   sole carrier. */
+.state { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--ink-2); }
+.state .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.state.good .dot { background: var(--good); }
+.state.warn .dot { background: var(--warn); }
+.state.bad  .dot { background: var(--crit); }
+.state.good { color: var(--good); }
+.state.bad  { color: var(--crit); }
+.state b { font-weight: 600; }
+
+/* ── sections: hairlines and space, not boxes ───────────── */
+section.band { padding: 40px 0 36px; border-top: 1px solid var(--rule); }
+section.band:first-of-type { border-top: 0; }
+.band-head { margin-bottom: 26px; }
+.band-head p { margin-top: 7px; }
+.band-head .act { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* ── readings: the figure is the hero ───────────────────── */
+.readings {
+  display: grid; gap: 34px 46px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.reading .top { display: flex; align-items: baseline; gap: 9px; }
+.reading .name { font-size: 14px; color: var(--ink-2); }
+.reading .verdict { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+.reading .verdict.warn { color: var(--warn); }
+.reading .verdict.bad  { color: var(--crit); }
+.reading .fig {
+  font-size: 40px; line-height: 1.05; font-weight: 550;
+  letter-spacing: -.028em; margin-top: 4px;
+}
+.reading .fig .u { font-size: 18px; font-weight: 400; color: var(--ink-3); margin-left: 2px; }
+/* A reading with nothing to measure against is stated, not dramatised. */
+.reading .fig.plainfig { font-size: 22px; color: var(--ink-3); }
+.reading .sub { font-size: 12.5px; color: var(--ink-3); margin-top: 3px; }
+
+/* The bar is support under the figure, not the main event. */
+.gauge { position: relative; height: 3px; background: var(--sunk); margin-top: 13px; }
+.gauge .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width .45s ease; }
+.gauge .fill.warn { background: var(--warn); }
+.gauge .fill.bad  { background: var(--crit); }
+.gauge .limit { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--ink); opacity: .45; }
+.gauge .limit::after {
+  content: attr(data-at); position: absolute; top: -15px; left: 50%;
+  transform: translateX(-50%); font-size: 10px; color: var(--ink-3); white-space: nowrap;
+}
+/* Thresholds can sit close together (memory downgrades at 80% and again
+   at 93%); drop the second label under the bar so they don't collide. */
+.gauge .limit.low::after { top: auto; bottom: -15px; }
+/* Near the right edge, anchor the label inward so it can't overflow. */
+.gauge .limit.edge::after { left: auto; right: 0; transform: none; }
+
+/* ── tables ─────────────────────────────────────────────── */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead th {
+  text-align: left; font-weight: 600; font-size: 12.5px; color: var(--ink-3);
+  padding: 0 14px 9px 0; border-bottom: 1px solid var(--rule); white-space: nowrap;
+}
+tbody td { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.none { color: var(--ink-3); }
+
+/* ── governance marks: glyph + word, colour third ───────── */
+.mark { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; white-space: nowrap; }
+.mark .g { font-size: 12px; width: 12px; text-align: center; }
+.mark.ok   { color: var(--good); }
+.mark.open { color: var(--warn); }
+.mark.off  { color: var(--ink-3); }
+.mark.bad  { color: var(--crit); }
+
+/* ── two-up ─────────────────────────────────────────────── */
+.two { display: grid; gap: 46px; grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 880px) { .two { grid-template-columns: 1fr; gap: 36px; } }
+
+/* ── ladder ─────────────────────────────────────────────── */
+.ladder { display: flex; gap: 0; flex-wrap: wrap; border: 1px solid var(--rule); }
+.rung {
+  flex: 1 1 0; min-width: 118px; padding: 13px 15px;
+  border-right: 1px solid var(--hair); position: relative; background: var(--field);
+}
+.rung:last-child { border-right: 0; }
+.rung .t { font-size: 14.5px; font-weight: 600; text-transform: capitalize; }
+.rung .m { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; word-break: break-word;
+           font-family: ui-monospace, Menlo, monospace; }
+.rung.dim { opacity: .42; }
+.rung.served { background: color-mix(in srgb, var(--accent) 11%, var(--field)); box-shadow: inset 0 2px 0 var(--accent); }
+.rung.asked  { box-shadow: inset 0 2px 0 var(--ink-3); }
+.rung .flag { display: block; font-size: 10.5px; color: var(--accent); font-weight: 600; margin-bottom: 3px; }
+.rung.asked .flag { color: var(--ink-3); }
+
+/* ── reasoning ──────────────────────────────────────────── */
+ol.why { list-style: none; margin: 18px 0 0; padding: 0; counter-reset: r; }
+ol.why li {
+  counter-increment: r; display: grid; grid-template-columns: 22px 1fr; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--hair); font-size: 14.5px; color: var(--ink-2);
+}
+ol.why li::before { content: counter(r); color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: 12.5px; line-height: 1.7; }
+ol.why li:last-child { border-bottom: 0; }
+
+/* ── controls ───────────────────────────────────────────── */
+.controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-top: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; color: var(--ink-2); }
+textarea, select, input[type=number] {
+  font: inherit; color: var(--ink); background: var(--field);
+  border: 1px solid var(--rule); border-radius: 3px; padding: 9px 11px;
+}
+textarea { width: 100%; resize: vertical; min-height: 76px; line-height: 1.55; }
+textarea:focus, select:focus, input:focus, button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+button {
+  font: inherit; font-weight: 550; cursor: pointer; border-radius: 3px;
+  background: var(--accent); color: var(--on-accent);
+  border: 1px solid transparent; padding: 10px 20px;
+}
+button:hover:not(:disabled) { background: var(--accent-2); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.quietbtn {
+  background: transparent; color: var(--ink-2); border-color: var(--rule);
+  font-weight: 400; padding: 7px 13px; font-size: 13.5px;
+}
+button.quietbtn:hover:not(:disabled) { background: var(--sunk); color: var(--ink); }
+
+/* ── answer ─────────────────────────────────────────────── */
+.answer {
+  margin-top: 22px; padding: 20px 24px; background: var(--field);
+  border-left: 2px solid var(--accent); white-space: pre-wrap;
+  line-height: 1.68; font-size: 15px; overflow-wrap: break-word;
+}
+.answer.blank { color: var(--ink-3); font-style: italic; border-left-color: var(--rule); }
+details.trace { margin-top: 14px; }
+details.trace summary {
+  cursor: pointer; font-size: 13.5px; color: var(--ink-2);
+  font-family: ui-serif, Georgia, serif; font-style: italic;
+}
+details.trace .body {
+  margin-top: 12px; padding-left: 18px; border-left: 1px solid var(--rule);
+  white-space: pre-wrap; font-size: 14px; color: var(--ink-2); line-height: 1.66;
+  max-height: 340px; overflow-y: auto;
+}
+.runfacts {
+  display: flex; gap: 22px; flex-wrap: wrap; margin-top: 16px;
+  font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+.runfacts b { color: var(--ink-2); font-weight: 550; }
+
+.msg {
+  margin-top: 16px; padding: 13px 16px; font-size: 14px;
+  background: var(--field); border-left: 2px solid var(--rule); color: var(--ink-2);
+  display: flex; gap: 11px; align-items: flex-start;
+}
+.msg.warn { border-left-color: var(--warn); }
+.msg.bad  { border-left-color: var(--crit); color: var(--crit); }
+.msg .g { flex: none; }
+
+.banner {
+  background: color-mix(in srgb, var(--warn) 13%, var(--paper));
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 40%, var(--rule));
+  padding: 10px 26px; font-size: 13.5px; color: var(--ink);
+}
+.banner strong { font-weight: 650; }
+
+.backend-group { margin-bottom: 26px; }
+.backend-group:last-child { margin-bottom: 0; }
+.backend-name {
+  display: flex; align-items: baseline; gap: 11px; margin-bottom: 9px;
+  font-family: ui-serif, Georgia, serif; font-size: 16px; font-weight: 600;
+}
+/* Capitalise only the backend's own name — letting it cascade turned
+   "4 model(s)" into "4 Model(S)". */
+.backend-name > .who { text-transform: capitalize; }
+.backend-name .state, .backend-name .quiet {
+  font-family: system-ui, sans-serif; font-weight: 400;
+}
+
+.tally { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13.5px; }
+.tally span { color: var(--ink-2); }
+.tally b { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); }
+
+.ledger { max-height: 360px; overflow-y: auto; }
+.ledger thead th { position: sticky; top: 0; background: var(--paper); z-index: 1; }
+
+.spin {
+  display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-top-color: var(--accent); animation: sp .8s linear infinite;
+}
+@keyframes sp { to { transform: rotate(360deg); } }
+
+/* The one orchestrated moment: readings settle in on first paint. */
+@keyframes settle { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.readings .reading { animation: settle .5s ease backwards; }
+.readings .reading:nth-child(2) { animation-delay: .06s; }
+.readings .reading:nth-child(3) { animation-delay: .12s; }
+.readings .reading:nth-child(4) { animation-delay: .18s; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="demoBanner"></div>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <h1>Edge Agent Runtime</h1>
+    <span class="where">control plane &middot; this machine</span>
+    <div class="right" id="masthead"><span class="state"><span class="dot"></span>connecting</span></div>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- ═══ device ═══ -->
+  <section class="band">
+    <div class="band-head">
+      <h2>This device</h2>
+      <p class="note">
+        Sampled from the machine this process is running on. The tick on each bar is the
+        threshold that costs you a model tier if a reading passes it.
+      </p>
+      <div class="act">
+        <span class="quiet" id="checked">not yet sampled</span>
+        <button class="quietbtn" id="resample">Refresh</button>
+      </div>
+    </div>
+    <div class="readings" id="readings"><p class="quiet">Sampling&hellip;</p></div>
+  </section>
+
+  <!-- ═══ models ═══ -->
+  <section class="band">
+    <div class="band-head">
+      <h2>Models installed here</h2>
+      <p class="note">
+        Everything each backend can serve &mdash; not only what the scheduler points at.
+        A model marked <em>ungoverned</em> is installed and callable, but nothing routes
+        through this control plane to reach it.
+      </p>
+      <div class="act">
+        <span class="tally" id="tally"></span>
+        <button class="quietbtn" id="rescan">Rescan</button>
+      </div>
+    </div>
+    <div id="inventory"><p class="quiet">Scanning&hellip;</p></div>
+  </section>
+
+  <!-- ═══ request ═══ -->
+  <section class="band">
+    <div class="band-head">
+      <h2>Send a request</h2>
+      <p class="note">Ask for a tier; the scheduler decides what actually serves it, and explains why.</p>
+    </div>
+
+    <div class="field">
+      <label for="prompt">Prompt</label>
+      <textarea id="prompt">A shop sells pens at 3 for $5. How much for 12 pens?</textarea>
+    </div>
+
+    <div class="controls">
+      <div class="field">
+        <label for="tier">Requested tier</label>
+        <select id="tier">
+          <option value="nano">nano &mdash; up to 1B</option>
+          <option value="small" selected>small &mdash; 1 to 4B</option>
+          <option value="medium">medium &mdash; 4 to 8B</option>
+          <option value="large">large &mdash; 8B and up</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="adapter">Adapter</label>
+        <select id="adapter"><option value="">none</option></select>
+      </div>
+      <div class="field">
+        <label for="maxTokens">Token budget</label>
+        <input type="number" id="maxTokens" value="1200" min="1" max="4096" style="width:110px">
+      </div>
+      <button id="run">Run</button>
+    </div>
+
+    <div id="runState"></div>
+    <div id="result"></div>
+  </section>
+
+  <!-- ═══ decision ═══ -->
+  <section class="band">
+    <div class="band-head">
+      <h2>How it was routed</h2>
+      <p class="note">
+        Pressure steps the served tier to the left. A tier whose model is not installed
+        is stepped over.
+      </p>
+    </div>
+    <div class="ladder" id="ladder"></div>
+    <ol class="why" id="why"><li>Send a request to see the decision trail.</li></ol>
+  </section>
+
+  <!-- ═══ adapters + audit ═══ -->
+  <section class="band">
+    <div class="two">
+      <div>
+        <div class="band-head">
+          <h2>Adapter register</h2>
+          <p class="note">Signed and versioned. Only a promoted version may serve.</p>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Adapter</th><th>Version</th><th>Standing</th><th>Validation</th></tr></thead>
+            <tbody id="adapterRows"><tr><td colspan="4" class="none">Loading&hellip;</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="band-head">
+          <h2>Audit register</h2>
+          <p class="note">
+            Append-only and hash-chained &mdash; each entry carries the previous entry&rsquo;s
+            fingerprint, so an edit anywhere breaks verification.
+          </p>
+          <div class="act">
+            <span class="state" id="chain"><span class="dot"></span>checking</span>
+            <button class="quietbtn" id="verify">Re-verify</button>
+            <button class="quietbtn" id="evidence">Evidence report</button>
+          </div>
+        </div>
+        <div class="scroll ledger">
+          <table>
+            <thead><tr><th>Event</th><th>By</th><th>Time</th></tr></thead>
+            <tbody id="auditRows"><tr><td colspan="3" class="none">Loading&hellip;</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TIERS = ["nano", "small", "medium", "large", "cloud"];
+let STATUS = null, CHAIN = null, DECIDED = false;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    let detail = r.statusText;
+    try { detail = (await r.json()).detail || detail; } catch (_) {}
+    throw new Error(r.status + " — " + detail);
+  }
+  return r.json();
+}
+
+// Small models answer in Markdown-with-LaTeX. Rendered raw that puts
+// "$$ \frac{5}{3} \times 12 $$" on screen. Not a math engine: escape
+// first, then unwrap the few constructs these models actually emit.
+function renderText(src) {
+  const CURRENCY = " ";
+  let s = esc(src);
+  s = s.replace(/\\\$/g, CURRENCY);                 // escaped \$ is money
+  s = s.replace(/\\\[|\\\]|\\\(|\\\)/g, "");
+  s = s.replace(/\$\$/g, "");
+  // Inline math only: requiring a space-free span keeps "3 pens cost $5,
+  // so 12 cost $20" from reading as one $…$ pair.
+  s = s.replace(/\$([^\s$]{1,40})\$/g, "$1");
+  s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2");
+  s = s.replace(/\\(?:boxed|text|mathrm|textbf)\s*\{([^{}]*)\}/g, "$1");
+  const sym = { times:"×", cdot:"·", div:"÷", approx:"≈", neq:"≠", leq:"≤",
+                geq:"≥", Rightarrow:"⇒", rightarrow:"→", to:"→", pm:"±", quad:"  " };
+  s = s.replace(/\\([A-Za-z]+)/g, (m, w) => (w in sym ? sym[w] : m));
+  s = s.replace(/\\\\/g, "\n").replace(/\\,|\\!|\\;/g, " ");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\n{3,}/g, "\n\n");
+  return s.split(CURRENCY).join("$").trim();
+}
+
+/* ── readings ───────────────────────────────────────────── */
+// Built once, then updated in place. Replacing innerHTML on a timer tore
+// the nodes down and re-ran the settle animation on every poll, which is
+// what made the figures flicker.
+function buildReading(d) {
+  if (d.plain) {
+    // No gauge: a value with no threshold to sit against (disk headroom,
+    // or a sensor this platform doesn't expose).
+    return `<div class="reading" data-k="${d.key}">
+      <div class="top"><span class="name">${esc(d.name)}</span></div>
+      <div class="fig figs plainfig">${esc(d.figure)}</div>
+      <div class="sub">${esc(d.sub || "")}</div></div>`;
+  }
+  // Stagger a label under the bar when its neighbour is close enough to
+  // overlap, and pull labels inward at the right edge.
+  const ticks = (d.limits || []).map((l, i) => {
+    const at = Math.min(100, l.at);
+    const prev = i > 0 ? Math.min(100, d.limits[i - 1].at) : null;
+    const cls = [
+      prev !== null && Math.abs(at - prev) < 16 ? "low" : "",
+      at > 88 ? "edge" : "",
+    ].filter(Boolean).join(" ");
+    return `<span class="limit ${cls}" style="left:${at}%" data-at="${esc(l.tag)}"></span>`;
+  }).join("");
+  return `<div class="reading" data-k="${d.key}">
+    <div class="top"><span class="name">${esc(d.name)}</span><span class="verdict"></span></div>
+    <div class="fig figs"><span class="v"></span>${d.unit ? `<span class="u">${d.unit}</span>` : ""}</div>
+    <div class="sub"></div>
+    <div class="gauge">${ticks}<span class="fill"></span></div>
+  </div>`;
+}
+
+function updateReading(root, d) {
+  const el = root.querySelector(`.reading[data-k="${d.key}"]`);
+  if (!el) return;
+  if (d.plain) {
+    const f = el.querySelector(".fig");
+    if (f.textContent !== d.figure) f.textContent = d.figure;
+    el.querySelector(".sub").textContent = d.sub || "";
+    return;
+  }
+  let cls = "", verdict = "nominal";
+  for (const l of d.limits || []) if (l.hit) { cls = l.cls; verdict = l.verdict; }
+
+  const v = el.querySelector(".fig .v");
+  if (v.textContent !== d.figure) v.textContent = d.figure;
+  const sub = el.querySelector(".sub");
+  if (sub.textContent !== (d.sub || "")) sub.textContent = d.sub || "";
+  const verd = el.querySelector(".verdict");
+  if (verd.textContent !== verdict) verd.textContent = verdict;
+  verd.className = "verdict " + cls;
+  const fill = el.querySelector(".fill");
+  fill.style.width = Math.max(0, Math.min(100, d.pct)) + "%";
+  fill.className = "fill " + cls;
+}
+
+function describeReadings(s) {
+  const r = s.resource, p = s.policy, out = [];
+
+  out.push({
+    key: "mem", name: "Memory in use", figure: r.memory_percent.toFixed(1), unit: "%",
+    pct: r.memory_percent,
+    sub: `${(r.memory_available_mb / 1024).toFixed(1)} GB free of ${(r.memory_total_mb / 1024).toFixed(1)} GB`,
+    limits: [
+      { at: p.memory_pressure_downgrade * 100, tag: "downgrade", cls: "warn",
+        verdict: "one tier down", hit: r.memory_percent >= p.memory_pressure_downgrade * 100 },
+      { at: p.memory_pressure_critical * 100, tag: "critical", cls: "bad",
+        verdict: "two tiers down", hit: r.memory_percent >= p.memory_pressure_critical * 100 },
+    ],
+  });
+
+  out.push({
+    key: "cpu", name: "Processor load", figure: r.cpu_percent.toFixed(1), unit: "%",
+    pct: r.cpu_percent,
+    sub: `${r.cpu_count} cores · load ${r.load_avg_1m != null ? r.load_avg_1m.toFixed(2) : "—"}`,
+    limits: [{ at: p.cpu_busy_percent, tag: "busy", cls: "warn",
+               verdict: "one tier down", hit: r.cpu_percent >= p.cpu_busy_percent }],
+  });
+
+  if (r.battery_percent != null) {
+    // Battery is the inverted axis: low is bad, and only while unplugged.
+    const low = r.battery_percent < p.battery_low_percent && !r.battery_plugged;
+    out.push({
+      key: "bat", name: "Battery", figure: String(r.battery_percent), unit: "%",
+      pct: r.battery_percent,
+      sub: r.battery_plugged ? "on mains — not a constraint" : "running on battery",
+      limits: [{ at: p.battery_low_percent, tag: "low", cls: "warn",
+                 verdict: low ? "one tier down" : "nominal", hit: low }],
+    });
+  }
+
+  if (r.thermal_celsius != null) {
+    out.push({
+      key: "temp", name: "Temperature", figure: r.thermal_celsius.toFixed(1), unit: "°C",
+      pct: (r.thermal_celsius / p.thermal_critical_celsius) * 100,
+      sub: "package sensor",
+      limits: [
+        { at: (p.thermal_downgrade_celsius / p.thermal_critical_celsius) * 100, tag: "throttle",
+          cls: "warn", verdict: "one tier down", hit: r.thermal_celsius >= p.thermal_downgrade_celsius },
+      ],
+    });
+  } else {
+    out.push({ key: "temp", plain: true, name: "Temperature", figure: "no sensor",
+               sub: "this platform exposes no thermal reading" });
+  }
+
+  out.push({ key: "disk", plain: true, name: "Disk free",
+             figure: r.disk_free_gb.toFixed(1) + " GB",
+             sub: `${s.adapters_promoted.length} promoted adapter(s) in the register` });
+
+  return out;
+}
+
+function renderReadings(s) {
+  const host = $("readings");
+  const defs = describeReadings(s);
+  // Rebuild only when the set of readings changes — a sensor appearing or
+  // a battery being unplugged. Otherwise mutate the existing nodes.
+  const shape = defs.map(d => d.key).join(",");
+  if (host.dataset.shape !== shape) {
+    host.innerHTML = defs.map(buildReading).join("");
+    host.dataset.shape = shape;
+  }
+  defs.forEach(d => updateReading(host, d));
+  $("checked").textContent = "checked " + new Date().toLocaleTimeString();
+}
+
+function renderMasthead(s) {
+  const parts = Object.entries(s.backends).map(([n, up]) =>
+    `<span class="state ${up ? "good" : "bad"}"><span class="dot"></span>${esc(n)} <b>${up ? "ready" : "down"}</b></span>`);
+  const cls = CHAIN === null ? "" : (CHAIN ? "good" : "bad");
+  const word = CHAIN === null ? "checking" : (CHAIN ? "intact" : "broken");
+  parts.push(`<span class="state ${cls}"><span class="dot"></span>audit <b>${word}</b></span>`);
+  $("masthead").innerHTML = parts.join("");
+
+  $("demoBanner").innerHTML = s.demo_mode
+    ? `<div class="banner"><strong>Demonstration instance.</strong> These figures come from a
+       simulated device, not real hardware. To read a real machine, run the control plane on it.</div>`
+    : "";
+}
+
+/* ── inventory ──────────────────────────────────────────── */
+const GOV = {
+  routed:     { cls: "ok",   g: "●", word: "routed" },
+  ungoverned: { cls: "open", g: "○", word: "ungoverned" },
+  missing:    { cls: "off",  g: "—", word: "not installed" },
+};
+
+async function loadInventory() {
+  try {
+    const inv = await getJSON("/v1/models");
+    const t = inv.totals;
+    $("tally").innerHTML =
+      `<span><b>${t.routed}</b> routed</span>
+       <span><b>${t.ungoverned}</b> ungoverned</span>
+       <span><b>${t.missing}</b> not installed</span>`;
+
+    $("inventory").innerHTML = inv.backends.map(b => {
+      if (!b.available) {
+        return `<div class="backend-group"><div class="backend-name"><span class="who">${esc(b.backend)}</span>
+          <span class="state bad"><span class="dot"></span>down</span></div>
+          <p class="quiet">${esc(b.error || "not reachable")}</p></div>`;
+      }
+      const rows = b.models.map(m => {
+        const g = GOV[m.state];
+        return `<tr>
+          <td class="ident">${esc(m.model)}</td>
+          <td><span class="mark ${g.cls}"><span class="g">${g.g}</span>${g.word}</span></td>
+          <td>${m.tiers.length ? esc(m.tiers.join(", ")) : '<span class="none">—</span>'}</td>
+        </tr>`;
+      }).join("");
+      return `<div class="backend-group">
+        <div class="backend-name"><span class="who">${esc(b.backend)}</span>
+          <span class="state good"><span class="dot"></span>ready</span>
+          <span class="quiet">${b.models.length} model(s)</span></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Model</th><th>Governance</th><th>Serves tier</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="3" class="none">none present</td></tr>'}</tbody>
+        </table></div></div>`;
+    }).join("");
+  } catch (e) {
+    $("inventory").innerHTML = `<p class="quiet">${esc(e.message)}</p>`;
+  }
+}
+
+/* ── ladder ─────────────────────────────────────────────── */
+function renderLadder(decision) {
+  const tm = (STATUS && STATUS.tier_models) || {};
+  const backends = (STATUS && STATUS.backends) || {};
+  $("ladder").innerHTML = TIERS.map(t => {
+    const models = tm[t] || {};
+    const live = Object.keys(models).some(b => backends[b]);
+    const label = Object.entries(models).map(([b, m]) => `${b}: ${m}`).join(" · ") || "—";
+    let cls = "rung", flag = "";
+    if (!live) cls += " dim";
+    if (decision) {
+      if (t === decision.resolved_tier) { cls += " served"; flag = `<span class="flag">served</span>`; }
+      else if (t === decision.requested_tier) { cls += " asked"; flag = `<span class="flag">asked for</span>`; }
+    }
+    return `<div class="${cls}">${flag}<div class="t">${t}</div><div class="m">${esc(label)}</div></div>`;
+  }).join("");
+}
+
+/* ── adapters ───────────────────────────────────────────── */
+const STANDING = {
+  promoted: { cls: "ok", g: "●" }, registered: { cls: "off", g: "○" },
+  shadow_eval_passed: { cls: "ok", g: "●" }, shadow_eval_failed: { cls: "bad", g: "✕" },
+  rolled_back: { cls: "open", g: "↩" }, revoked: { cls: "bad", g: "✕" },
+};
+
+async function loadAdapters() {
+  try {
+    const rows = await getJSON("/v1/adapters");
+    const sel = $("adapter"), keep = sel.value;
+    sel.innerHTML = `<option value="">none</option>` + rows.filter(a => a.status === "promoted")
+      .map(a => `<option value="${esc(a.adapter_id)}">${esc(a.adapter_id)}</option>`).join("");
+    sel.value = keep;
+
+    $("adapterRows").innerHTML = rows.length ? rows.map(a => {
+      const st = STANDING[a.status] || { cls: "off", g: "○" };
+      return `<tr>
+        <td>${esc(a.adapter_id)}<div class="quiet ident">${esc(a.base_model)}</div></td>
+        <td class="n">${esc(a.version)}</td>
+        <td><span class="mark ${st.cls}"><span class="g">${st.g}</span>${esc(a.status.replace(/_/g, " "))}</span></td>
+        <td class="n">${a.eval_score == null ? '<span class="none">—</span>'
+            : esc(a.eval_score) + " / " + esc(a.eval_threshold)}</td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="4" class="none">No adapters registered.</td></tr>`;
+  } catch (e) {
+    $("adapterRows").innerHTML = `<tr><td colspan="4" class="none">${esc(e.message)}</td></tr>`;
+  }
+}
+
+/* ── audit ──────────────────────────────────────────────── */
+async function loadAudit() {
+  try {
+    const [chain, feed] = await Promise.all([
+      getJSON("/v1/audit/verify"), getJSON("/v1/audit/entries?limit=25"),
+    ]);
+    CHAIN = chain.ok;
+    $("chain").className = "state " + (chain.ok ? "good" : "bad");
+    $("chain").innerHTML = `<span class="dot"></span>` + (chain.ok
+      ? `chain <b>intact</b> · <span class="figs">${chain.entry_count}</span> entries`
+      : `chain <b>broken</b> — ${esc(chain.error)}`);
+    if (STATUS) renderMasthead(STATUS);
+
+    $("auditRows").innerHTML = feed.entries.length ? feed.entries.map(e => `
+      <tr>
+        <td><span class="figs quiet">${e.seq}</span> ${esc(e.event_type.replace(/_/g, " "))}
+            <div class="quiet ident">${esc(e.entry_hash.slice(0, 14))}…</div></td>
+        <td>${esc(e.actor)}</td>
+        <td class="n">${esc(new Date(e.timestamp).toLocaleTimeString())}</td>
+      </tr>`).join("") : `<tr><td colspan="3" class="none">No entries yet.</td></tr>`;
+  } catch (e) {
+    $("auditRows").innerHTML = `<tr><td colspan="3" class="none">${esc(e.message)}</td></tr>`;
+  }
+}
+
+/* ── status ─────────────────────────────────────────────── */
+async function loadStatus() {
+  try {
+    STATUS = await getJSON("/v1/status");
+    renderMasthead(STATUS);
+    renderReadings(STATUS);
+    if (!DECIDED) renderLadder(null);
+  } catch (e) {
+    $("masthead").innerHTML = `<span class="state bad"><span class="dot"></span>server unreachable</span>`;
+  }
+}
+
+/* ── run ────────────────────────────────────────────────── */
+$("run").addEventListener("click", async () => {
+  const btn = $("run");
+  btn.disabled = true;
+  $("result").innerHTML = "";
+
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    const s = ((Date.now() - t0) / 1000).toFixed(0);
+    $("runState").innerHTML = `<div class="msg"><span class="g"><span class="spin"></span></span>
+      <span>Generating on this machine — <b class="figs">${s}s</b> elapsed. A reasoning model
+      on CPU thinks before it answers, so a full run can take a minute.</span></div>`;
+  }, 250);
+
+  try {
+    const body = { prompt: $("prompt").value, tier: $("tier").value,
+                   max_tokens: Number($("maxTokens").value) };
+    const a = $("adapter").value;
+    if (a) body.adapter_id = a;
+
+    const d = await getJSON("/v1/chat", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+
+    clearInterval(tick);
+    $("runState").innerHTML = "";
+    DECIDED = true;
+    renderLadder(d.scheduling);
+    $("why").innerHTML = d.scheduling.reasons.map(r => `<li><span>${esc(r)}</span></li>`).join("");
+
+    const answer = (d.text || "").trim(), think = (d.thinking || "").trim();
+    let html = "";
+    if (d.truncated) {
+      html += `<div class="msg warn"><span class="g">!</span><span>Hit the token budget before
+        finishing. Raise it — reasoning models spend most of the budget thinking.</span></div>`;
+    }
+    html += answer ? `<div class="answer">${renderText(answer)}</div>`
+      : `<div class="answer blank">No answer text returned${think ? " — the whole budget went on reasoning." : "."}</div>`;
+    if (think) {
+      html += `<details class="trace"><summary>Read the model's reasoning
+        (${think.length.toLocaleString()} characters)</summary>
+        <div class="body">${renderText(think)}</div></details>`;
+    }
+    html += `<div class="runfacts">
+      <span>backend <b>${esc(d.backend)}</b></span>
+      <span>model <b class="ident">${esc(d.model)}</b></span>
+      <span>tier <b>${esc(d.tier)}</b></span>
+      ${d.adapter_id ? `<span>adapter <b>${esc(d.adapter_id)}</b></span>` : ""}
+      <span><b>${(d.latency_ms / 1000).toFixed(1)}s</b></span>
+      <span><b>${d.completion_tokens_est}</b> out / <b>${d.prompt_tokens_est}</b> in</span>
+    </div>`;
+    $("result").innerHTML = html;
+    loadAudit();
+  } catch (e) {
+    clearInterval(tick);
+    $("runState").innerHTML = "";
+    $("result").innerHTML = `<div class="msg bad"><span class="g">✕</span><span>${esc(e.message)}</span></div>`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("verify").addEventListener("click", loadAudit);
+$("rescan").addEventListener("click", loadInventory);
+$("evidence").addEventListener("click", () => {
+  const org = (prompt("Organisation name for the report header (optional):") || "").trim();
+  window.open("/v1/evidence?format=markdown" + (org ? "&organization=" + encodeURIComponent(org) : ""),
+              "_blank", "noopener");
+});
+
+$("resample").addEventListener("click", loadStatus);
+
+loadStatus();
+loadInventory();
+loadAdapters();
+loadAudit();
+
+// Device readings refresh on demand, with a slow background sweep. A
+// four-second poll made the panel restless to no purpose: memory and load
+// don't move meaningfully at that resolution, and the timestamp above the
+// readings makes their age explicit either way.
+const FIVE_MINUTES = 5 * 60 * 1000;
+setInterval(loadStatus, FIVE_MINUTES);
+// An inventory changes when someone pulls a model, not on a timer.
+setInterval(loadInventory, FIVE_MINUTES);
+</script>
+</body>
+</html>

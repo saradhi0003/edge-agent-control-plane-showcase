@@ -1,0 +1,32 @@
+# Demo stack: the control plane + a real local Ollama backend, so
+# `docker compose up` gives you resource-aware scheduling against an
+# actual edge-class inference engine, not just the mock backend.
+#
+#   docker compose up --build
+#   curl localhost:8000/v1/status
+#   docker compose exec ollama ollama pull qwen2.5:0.5b   # first run only
+#   curl -X POST localhost:8000/v1/chat -H 'content-type: application/json' \
+#        -d '{"prompt": "hello", "tier": "nano"}'
+services:
+  edge-agent-runtime:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - EDGE_RUNTIME_DATA_DIR=/app/data
+    volumes:
+      - runtime-data:/app/data
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  runtime-data:
+  ollama-data:
