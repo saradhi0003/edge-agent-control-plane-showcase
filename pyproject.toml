@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Edge-native orchestration control plane for autonomous AI agents: resource-aware scheduling, LoRA adapter lifecycle management, MCP tool access, and compliance-grade audit logging."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+license = { text = "MIT" }
 authors = [{ name = "Raghu Ramaraju" }]
 dependencies = [
     "fastapi>=0.115",
