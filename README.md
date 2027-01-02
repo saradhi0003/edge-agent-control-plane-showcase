@@ -14,7 +14,7 @@ A governance layer for AI agents on edge devices: it picks a model tier from liv
 
 [![Walkthrough poster](docs/demo/walkthrough-poster.png)](https://github.com/saradhi0003/edge-agent-control-plane-showcase/blob/main/docs/demo/walkthrough.mp4)
 
-Recorded from the public demo (synthetic data). It shows the demonstration instance's device status, the models installed, request routing to a model tier, and the audit log and evidence.
+This walkthrough was recorded from the showcase app running locally with synthetic data. It shows the demonstration instance's device status, the models installed, request routing to a model tier, and the audit log and evidence.
 
 This is a public-safe showcase. Demo mode uses a synthetic device and labelled placeholder model output. It needs no keys, accounts, or GPU. Strategy and go-to-market material from the private project is not included.
 
